@@ -1,0 +1,14 @@
+name: DefenderTrain
+version: '1.2.1'
+main: smp.defender.train.DefenderTrain
+api-version: '1.21'
+softdepend: [DefenderPower, packetevents]
+description: 'The bullet train. Lay your own track, craft the train and place stations'
+commands:
+  train:
+    description: Tracks and trains for admins
+    usage: "/train line | track <length> | car | kit | speed <blocks per second> | smooth <1-10> | trains <how many may drive at once> | power <all|electric> | power push <on|off> | power crawl <5-60 km/h> | stats | remove"
+    permission: defender.train
+permissions:
+  defender.train:
+    default: op
