@@ -33,7 +33,9 @@ final class Wires {
     /** Why a train gets no power on this track, for people. */
     String missing(Piece p) {
         if (p.wire == null) return "there is no wire over this track";
+        if (power.why(p) != null) return power.why(p);
         if (power.joined(p)) return "the power station is turned off or empty";
+        if (power.depots()) return "this wire needs a train depot beside it, with a line to a power station";
         return power.small() ? "this wire needs a small power house beside it, with power poles to a power station" : "no power station is joined to this wire";
     }
 

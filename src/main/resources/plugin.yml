@@ -1,5 +1,5 @@
 name: DefenderTrain
-version: '1.2.1'
+version: '1.3.1'
 main: smp.defender.train.DefenderTrain
 api-version: '1.21'
 softdepend: [DefenderPower, packetevents]

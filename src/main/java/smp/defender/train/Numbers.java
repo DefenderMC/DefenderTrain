@@ -4,6 +4,8 @@ package smp.defender.train;
 final class Numbers {
     /** How fast a train rolls on its emergency battery when the power is gone, in km/h, until somebody sets it. */
     static final double CRAWL = 40;
+    /** The fastest on the battery of a train depot, and how fast a train rolls to the next station when that battery is empty too. In km/h. */
+    static final double DEPOT = 40, DEPOT_CRAWL = 20;
     /** How gently it gets slower down to that, and faster when it is slower or stands between two stations. In blocks per second, each second. */
     static final double BATTERY_SLOWS = 1, BATTERY_PULLS = 0.8;
     /** So many ticks without power before it says so. A short gap in the wire is nothing. */

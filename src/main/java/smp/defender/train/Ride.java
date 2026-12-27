@@ -1,8 +1,6 @@
 package smp.defender.train;
 
 import java.util.Locale;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
@@ -36,9 +34,9 @@ final class Ride {
             riders, way, moving / 20.0, top * 3.6, sum / ticks, worst, slow, ticks, waited / 20.0, Math.min(20, Bukkit.getTPS()[0]));
     }
 
-    void tell(Player p) {
+    /** Only for the log of the server. Players see it with /train stats. */
+    void log(Player p) {
         if (empty()) return;
-        p.sendMessage(Component.text(text(), NamedTextColor.GRAY));
         Bukkit.getLogger().info("[DefenderTrain] Ride of " + p.getName() + ": " + text() + ". Ping " + p.getPing() + " ms");
     }
 }

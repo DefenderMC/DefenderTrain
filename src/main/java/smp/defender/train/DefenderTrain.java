@@ -149,6 +149,7 @@ public final class DefenderTrain extends JavaPlugin implements Listener {
         change(s, allNeedPower ? "/train power electric" : "/train power all");
         say(s, crawlText());
         change(s, "/train power crawl <5 to 60>");
+        if (rail.wires.power.depots()) say(s, "On a line with a train depot: " + (int) Numbers.DEPOT + " km/h on its battery, and at most " + (int) Numbers.DEPOT_CRAWL + " km/h when that is empty");
         say(s, batteryPulls ? "Push is on: without power a train that is slower or stands speeds up gently to " + kmh() + " km/h" : "Push is off: without power a train never speeds up. If it stands, it only rolls to the nearest straight track");
         change(s, "/train power push " + (batteryPulls ? "off" : "on"));
     }

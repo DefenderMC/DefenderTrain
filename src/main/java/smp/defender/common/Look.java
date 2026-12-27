@@ -58,6 +58,16 @@ public final class Look {
      */
     public static Look picture(Location at, String model, Quaternionf turn, Vector3f size, float wide, float high, float range) { return new Look(at, l -> make(l, 0, model, turn, size, wide, high, range)); }
 
+    /**
+     * A cable in the air: way is from one end to the other, sag how far it hangs down, at is the middle between the ends. The display is put at its lowest place,
+     * because the box only goes up from there. When there is no air it stays in the middle and is always drawn, so it can never go missing or get dark.
+     */
+    public static Look hanging(Location at, Vector way, double sag, String model, Quaternionf turn, Vector3f size, float range) {
+        double half = Math.abs(way.getY()) / 2, down = half + sag + 0.3;
+        float wide = (float) Math.max(Math.abs(way.getX()), Math.abs(way.getZ())) + 2;
+        return new Look(at, l -> l.clone().subtract(0, down, 0).getBlock().getType().isAir() ? make(l, down, model, turn, size, wide, (float) (down + half + 0.5), range) : make(l, 0, model, turn, size, 0, 0, range));
+    }
+
     /** Something that stands on the ground under this place, at most that far under it. Its box has to begin at its foot. */
     public static Look standing(Location at, double most, String model, Quaternionf turn, Vector3f size, float wide, float over, float range) {
         return new Look(at, l -> {

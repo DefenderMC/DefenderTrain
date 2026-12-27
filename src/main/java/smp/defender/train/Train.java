@@ -113,6 +113,10 @@ final class Train {
     /** Drives on the wire. The owner decides that, before that no train needs power. */
     boolean electric;
     private boolean live, low, armUp;
+    /** It drives on the battery of a train depot, or on a line that has one. */
+    private boolean battery, depot;
+    /** The fastest now. It goes down gently when the battery begins. */
+    private double most = Double.NaN;
     private ItemDisplay arm;
     /** The glowing ceilings, one for each car. A text display with one big letter, because the game never darkens text, but it darkens everything else that looks down. */
     private final TextDisplay[] ceilings = new TextDisplay[3];
@@ -705,7 +709,7 @@ final class Train {
     }
 
     private void endRide(Player p) {
-        if (ride != null && !ride.empty()) { ride.tell(p); plugin.last = ride.text(); }
+        if (ride != null && !ride.empty()) { ride.log(p); plugin.last = ride.text(); }
         ride = null;
         rideOf = null;
     }
@@ -738,7 +742,7 @@ final class Train {
         // While it drives by itself the driver can sit at either end.
         Player driver = pilot(cab) != null || trip == null && !rolls ? pilot(cab) : pilot(1 - cab);
         // Rolling slowly without power is not its fault.
-        if (trip != null && rolls && trip.until < Integer.MAX_VALUE) trip.until++;
+        if (trip != null && (rolls || battery) && trip.until < Integer.MAX_VALUE) trip.until++;
         if (trip != null) {
             if (tick > trip.until) endTrip(trip.inside ? "The train could not get there" : "The train could not come. Try again");
             else if (trip.to != null && Double.isNaN(goal(trip.to))) endTrip("The track or the station has changed, so the train does not go to " + trip.to.name);
@@ -799,10 +803,10 @@ final class Train {
             if (stuckFor > 100) { stuckFor = 0; if (rolls) { glideLine = null; } else endTrip("The track is blocked, so the train can't go on"); return; }
         }
         double cap = line.path.cap(at, going, HALF), front = Math.min(ahead, free(way()));
-        if (rolls) way = drive.battery(plugin.crawls(), plugin.batteryPulls, s, s && jump, Math.min(left, front), plugin.top, cap);
+        if (rolls) way = drive.battery(crawls(), plugin.batteryPulls, s, s && jump, Math.min(left, front), plugin.top, cap);
         else {
             // The power is gone, but maybe only for a moment: it does not get faster.
-            double most = onWire() && !live ? Math.min(plugin.top, Math.max(0.01, Math.abs(drive.speed))) : plugin.top;
+            double most = onWire() && !live ? Math.min(quick(), Math.max(0.01, Math.abs(drive.speed))) : quick();
             way = drive.step(driver != null || alone, trip != null && trip.brake ? front : Math.min(left, front), Math.min(behind, free(-way())), most, cap);
         }
         power(way);
@@ -833,7 +837,7 @@ final class Train {
         if (Math.abs(off) < 1e-6) { at = line.path.wrap(goal); move(); return Double.NaN; }
         crawling = Math.abs(off) > 1;
         if (crawling && free(off > 0 ? 1 : -1) < 2) return 0;
-        double most = Math.min(crawling ? dim ? Math.min(0.2, plugin.crawls() * Drive.STEP) : 0.2 : 0.05, Math.abs(off));
+        double most = Math.min(crawling ? dim ? Math.min(0.2, crawls() * Drive.STEP) : 0.2 : 0.05, Math.abs(off));
         return Math.copySign(most, off);
     }
 
@@ -957,7 +961,7 @@ final class Train {
             Menus.say(p, "People are in the train now. It comes to " + s.name + " when they got out", true);
             return;
         }
-        double seconds = far / plugin.top + 12;
+        double seconds = far / (battery ? Numbers.DEPOT / 3.6 : plugin.top) + 12;
         trip = new Trip(s, p.getUniqueId(), false, tick + (int) (seconds * 40) + 6000);
         aim();
         Menus.say(p, "The train comes to " + s.name + ". It is " + Math.round(far) + " m away, that takes about " + Math.round(seconds / 5) * 5 + " seconds", true);
@@ -999,7 +1003,7 @@ final class Train {
     private void hold(Player driver) {
         if (driver == null) return;
         if (pilot(cab) == null) { cab = 1 - cab; drive.turned(); }
-        drive.take(plugin.top);
+        drive.take(quick());
         if (!driver.getUniqueId().equals(rideOf)) { ride = new Ride(); rideOf = driver.getUniqueId(); }
     }
 
@@ -1030,7 +1034,7 @@ final class Train {
         for (Player p : riders()) play(p, "p_out", 0.6f);
     }
     /** About how long it still rolls. */
-    private String about() { double left = Math.abs(line.path.gap(at, glide)); return Auto.about(Auto.seconds(left, Math.abs(drive.speed), plugin.crawls(), plugin.batteryPulls)); }
+    private String about() { double left = Math.abs(line.path.gap(at, glide)); return Auto.about(Auto.seconds(left, Math.abs(drive.speed), crawls(), plugin.batteryPulls)); }
     /** Where it rolls without power, or null. */
     String rolling() { return Double.isNaN(glide) ? null : (glideTo == null ? "straight track" : glideTo.name()) + ", " + about();
     }
@@ -1107,7 +1111,14 @@ final class Train {
 
     // ---- power
 
-    private double top() { return !Double.isNaN(glide) ? plugin.crawls() : plugin.top; }
+    private double top() { return !Double.isNaN(glide) ? crawls() : quick(); }
+    /** How fast it rolls without power. Slower where a train depot is, because its battery was there first. */
+    private double crawls() { return depot ? Math.min(plugin.crawls(), Numbers.DEPOT_CRAWL / 3.6) : plugin.crawls(); }
+    /** The fastest that it may drive with the power that it has. */
+    private double quick() { return Double.isNaN(most) ? plugin.top : Math.min(most, plugin.top); }
+    Piece piece() { return line.chain.at(at).piece(); }
+    /** For the screen of a depot. */
+    String doing() { Line.Stop s = here(); return dim ? "no power" + (s == null ? "" : ", stands at " + s.name()) : spot != null ? "stands" + (s == null ? "" : " at " + s.name()) : Math.round(Math.abs(drive.speed) * 3.6) + " km/h" + (trip != null && trip.to != null ? ", to " + trip.to.name : ""); }
     private boolean wired() { return line.chain.at(at).piece().wire != null; }
     /** Without the plugin of the power stations every train drives by itself. */
     boolean onWire() { return (electric || plugin.allNeedPower) && rail.wires.power.there(); }
@@ -1121,20 +1132,31 @@ final class Train {
     }
     boolean canPower() { return rail.wires.power.stored(line.chain.at(at).piece()) >= Numbers.POWER_BACK; }
 
+    /** On the battery of a depot everything goes on, but at most at 40 km/h. */
+    private void battery(boolean on) {
+        double slow = Numbers.DEPOT / 3.6;
+        if (on) most = Math.max(slow, Math.min(quick(), Math.max(slow, Math.abs(drive.speed))) - Numbers.BATTERY_SLOWS * Drive.STEP); else if (live) most = Double.NaN;
+        if (on == battery) return;
+        battery = on;
+        if (!on && !live) return;
+        for (Player p : riders()) { play(p, "beep", 0.4f); p.sendMessage(Component.text(on ? "The power station gives no power. The train drives on with the battery of the depot, at most " + (int) Numbers.DEPOT + " km/h" : "The power is back. The train may drive fast again", on ? YELLOW : GREEN)); }
+    }
     /** Takes the power for this step from the wire. */
     private void power(double way) {
         if (armUp != (onWire() && wired())) { armUp = !armUp; arm.setItemStack(picture(armUp ? "arm_up" : "arm_down")); }
-        if (!onWire()) { live = false; if (dark > 0 || dim) powerBack(); return; }
+        if (!onWire()) { live = battery = depot = false; most = Double.NaN; if (dark > 0 || dim) powerBack(); return; }
         Piece here = line.chain.at(at).piece();
         double stored = rail.wires.power.stored(here);
         live = stored > 0 && (live || stored >= Numbers.POWER_BACK);
+        depot = rail.wires.power.depot(here);
+        battery(live && rail.wires.power.battery(here));
         if (live) rail.wires.power.take(this, here, Math.abs(way));
         Player driver = pilot(cab);
         if (live) { if (dark > 0) powerBack(); }
         else if (dark == 0) dark = Math.max(1, tick);
         // In motion the announcement says it.
         if (!live && spot != null && !dim && tick - dark >= Numbers.DARK) { lights(true); for (Player p : riders()) play(p, "p_out", 0.6f); }
-        if (live && stored < 500 && !low) { low = true; if (driver != null) { play(driver, "beep", 0.5f); driver.sendMessage(Component.text("The power station is nearly empty: " + Math.round(stored) + " m left", YELLOW)); } }
+        if (live && stored < 500 && !low) { low = true; if (driver != null) { play(driver, "beep", 0.5f); driver.sendMessage(Component.text((battery ? "The battery of the depot is nearly empty: " : "The power station is nearly empty: ") + Math.round(stored) + " m left", YELLOW)); } }
         else if (stored > 1500) low = false;
         if (live && near && Math.abs(drive.speed) > 5 && tick % 40 == 0 && Math.random() < 0.25) {
             Location l = where(poses[1].at(0, 5.75, Shape.CAR / 2.0));
@@ -1209,7 +1231,7 @@ final class Train {
 
     /** The driving sound is a 4 second piece. The next one starts just before it ends, or at once when the speed changes a lot. */
     private void sounds() {
-        double v = crawling ? dim ? Math.min(4, plugin.crawls()) : 4 : Math.abs(drive.speed);
+        double v = crawling ? dim ? Math.min(4, crawls()) : 4 : Math.abs(drive.speed);
         int want = v < 0.5 ? 0 : v < 9 ? 1 : v < 20 ? 2 : 3;
         if (want != sound || want > 0 && tick >= soundUntil) {
             for (Player p : riders()) {
@@ -1259,7 +1281,7 @@ final class Train {
 
     private void screens(Player driver) {
         List<Player> all = riders();
-        double v = crawling ? dim ? Math.min(4, plugin.crawls()) : 4 : Math.abs(drive.speed);
+        double v = crawling ? dim ? Math.min(4, crawls()) : 4 : Math.abs(drive.speed);
         int going = drive.speed < 0 || drive.reverse ? -way() : way();
         Line.Stop here = line.stationAt(at), next = line.next(at, going, spot != null ? here : null);
         // Just past the middle of a platform it is still this stop.
@@ -1282,12 +1304,13 @@ final class Train {
             set(screens[i][0], on ? Component.text(stop + "\n", BLUE).append(Component.text(metres, far)) : Component.empty());
             set(screens[i][1], on ? Component.text(Math.round(v * 3.6), NamedTextColor.WHITE) : Component.empty());
             set(screens[i][2], on ? dim ? Component.text("NO POWER", RED) : Component.text(trip != null ? "BY ITSELF" : drive.text(), lever) : Component.empty());
-            set(screens[i][3], on ? Component.text(door + "\n", doors == Doors.SHUT ? GREEN : doors == Doors.CLOSING ? YELLOW : RED).append(Component.text(Math.round(cap * 3.6) + "\n" + all.size() + "\n", NamedTextColor.WHITE)).append(Component.text(kind + "\n", straight ? GREEN : YELLOW)).append(Component.text(!onWire() ? "OWN" : live ? "WIRE" : "NO POWER", !onWire() ? GREY : live ? GREEN : RED)) : Component.empty());
+            set(screens[i][3], on ? Component.text(door + "\n", doors == Doors.SHUT ? GREEN : doors == Doors.CLOSING ? YELLOW : RED).append(Component.text(Math.round(cap * 3.6) + "\n" + all.size() + "\n", NamedTextColor.WHITE)).append(Component.text(kind + "\n", straight ? GREEN : YELLOW)).append(Component.text(!onWire() ? "OWN" : battery ? "BATTERY" : live ? "WIRE" : "NO POWER", !onWire() ? GREY : battery ? YELLOW : live ? GREEN : RED)) : Component.empty());
         }
         Component speed = Component.text(Math.round(v * 3.6) + " km/h", NamedTextColor.WHITE), wait = null;
         Component bar = speed.append(Component.text("   " + stop + " " + metres, far));
         boolean rolls = !Double.isNaN(glide), stands = Math.abs(drive.speed) < 0.05;
         if (rolls) bar = Component.text("NO POWER   ", RED).append(speed).append(Component.text("   Rolls to " + (glideTo == null ? "straight track" : glideTo.name()) + ", " + metres + (stands ? "" : ", " + about()), YELLOW));
+        else if (battery && spot == null) bar = bar.append(Component.text("   DEPOT BATTERY", YELLOW));
         else if (onWire() && !live && spot == null) bar = bar.append(Component.text("   NO POWER", RED));
         if (trip != null && !rolls) {
             String to = trip.to == null ? "Stops on straight track" : "To " + trip.to.name + (spot == null ? ", " + Math.round(targetFar()) + " m" : "");

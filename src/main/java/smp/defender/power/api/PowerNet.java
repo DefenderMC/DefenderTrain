@@ -29,6 +29,8 @@ public interface PowerNet {
     /** Everything was joined again. These are all power stations on this net now. */
     void joined(List<Join> all);
     Reach reach(PowerSource from);
+    /** Who drives on the power of this source now, one line for each, for the screen of a train depot. Since 3.2. */
+    default List<String> users(PowerSource from) { return List.of(); }
     /** What to do when no place is near, for people. */
     String help();
 

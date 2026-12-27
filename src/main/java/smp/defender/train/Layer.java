@@ -240,7 +240,7 @@ final class Layer {
         rail.wires.wire(plan);
         p.playSound(p, Sound.BLOCK_ANVIL_USE, SoundCategory.BLOCKS, 0.4f, 1.4f);
         boolean power = plan.keySet().stream().anyMatch(k -> rail.wires.power.joined(k));
-        tell(p, w.need + " poles stand" + (power ? ". The wire has a power station" : rail.wires.power.small() ? ". Now place a small power house within 16 blocks of a pole and bring power poles to it" : ". Now it needs a power station within 48 blocks"), true);
+        tell(p, w.need + " poles stand" + (power ? ". The wire has a power station" : rail.wires.power.depots() ? ". Now place a Depot Transformer within 16 blocks of a pole and bring power to it" : rail.wires.power.small() ? ". Now place a small power house within 16 blocks of a pole and bring power poles to it" : ". Now it needs a power station within 48 blocks"), true);
     }
 
     private void showPoles(Player p) {

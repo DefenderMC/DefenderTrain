@@ -18,6 +18,9 @@ final class PowerLink implements Power, PowerNet {
     /** DefenderPower 1.0 has no small power houses and never asks for lines. */
     private final boolean small = Arrays.stream(PowerNet.class.getMethods()).anyMatch(m -> m.getName().equals("knowsLines"));
 
+    /** There are train depots since DefenderPower 3.2. Before that the methods for them are not there. */
+    private final boolean depots = Arrays.stream(PowerSource.class.getMethods()).anyMatch(m -> m.getName().equals("battery"));
+
     private PowerLink(Railway rail, PowerGrid grid) { this.rail = rail; this.grid = grid; }
 
     static Power start(Railway rail) {
@@ -38,6 +41,11 @@ final class PowerLink implements Power, PowerNet {
     private List<PowerSource> feeding(Piece p) { return feeds.getOrDefault(p, List.of()); }
     @Override public boolean joined(Piece p) { return !feeding(p).isEmpty(); }
     @Override public double stored(Piece p) { double n = 0; for (PowerSource s : feeding(p)) if (s.live()) n += s.stored(); return n; }
+    @Override public boolean depots() { return depots; }
+    @Override public boolean depot(Piece p) { if (depots) for (PowerSource s : feeding(p)) if (s.depot()) return true; return false; }
+    /** The first one with power is the one that take() asks. */
+    @Override public boolean battery(Piece p) { if (depots) for (PowerSource s : feeding(p)) if (s.live()) return s.battery(); return false; }
+    @Override public String why(Piece p) { if (depots) for (PowerSource s : feeding(p)) { String w = s.why(); if (w != null) return w; } return null; }
     @Override public void take(Train t, Piece at, double much) {
         for (PowerSource s : feeding(at)) if (s.live()) { s.take(users.computeIfAbsent(t, k -> user(k.owner)), much); return; }
     }
@@ -104,7 +112,15 @@ final class PowerLink implements Power, PowerNet {
         return new Reach(powered, whole, wrong);
     }
 
-    @Override public String help() { return small ? "For a train, place a small power house within 16 blocks of a wire pole" : "For a train, right-click the track with wire poles"; }
+    /** Only asked by DefenderPower 3.2 and later. */
+    @Override public List<String> users(PowerSource from) {
+        Set<Piece> mine = pieces.getOrDefault(from, Set.of());
+        List<String> all = new ArrayList<>();
+        for (Train t : rail.trains) if (t.onWire() && mine.contains(t.piece())) all.add("Train of " + Menus.name(t.owner) + ": " + t.doing());
+        return all;
+    }
+
+    @Override public String help() { return depots ? "For a train, place a Depot Transformer within 16 blocks of a wire pole" : small ? "For a train, place a small power house within 16 blocks of a wire pole" : "For a train, right-click the track with wire poles"; }
     @Override public String inTheWay(Block b) { return rail.covers(b) || rail.wires.hasWire(b) ? "The train drives here" : null; }
     @Override public boolean owns(Block b) { return rail.wall(b) != null || rail.stationAt(b) != null; }
     @Override public Set<UUID> friends(UUID owner) { return rail.friends(owner); }

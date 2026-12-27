@@ -120,11 +120,16 @@ With DefenderPower every train needs a wire over the track and a power station.
 
 1. Right-click the track with **Wire Poles**. You see where they will stand, and how many you need. It is about one for every 15 blocks, and more in curves.
 2. Right-click the track again to build them. The wire hangs itself up. It needs 6 free blocks over the track.
-3. Build a power station and bring its power to a **Small Power House** beside the line. The [guide of DefenderPower](https://github.com/DefenderMC/DefenderPower#5-power-for-a-train) shows how.
+3. Build a power station and bring its power to a **Depot Transformer** beside the line, within 16 blocks of a wire pole. The [guide of DefenderPower](https://github.com/DefenderMC/DefenderPower#6-power-for-a-train) shows how.
 
 Shift + right-click the track with a Wire Pole to take the wire down.
 
-If the power goes out on the way, the train rolls slowly to the next station and waits there. An admin can change all of this with `/train power`.
+**When the power goes out on the way:**
+
+- With a **Depot Battery**, the train drives on at 40 km/h. The driver sees DEPOT BATTERY.
+- Without one, or when it is empty, the train rolls slowly to the next station and waits there. On a line with a Depot Transformer that is at most 20 km/h.
+
+ An admin can change all of this with `/train power`.
 
 ### 6. Bridges and tunnels
 
@@ -223,7 +228,7 @@ You need Java 21 or newer and Maven.
 mvn package
 ```
 
-The jar is then `target/DefenderTrain-1.2.1.jar`. The code of DefenderPower is not needed: the small part that both use is in `src/main/java/smp/defender/power/api`. It is not put into the jar, because the real one comes from DefenderPower.
+The jar is then `target/DefenderTrain-1.3.1.jar`. The code of DefenderPower is not needed: the small part that both use is in `src/main/java/smp/defender/power/api`. It is not put into the jar, because the real one comes from DefenderPower.
 
 ## Good to know
 
